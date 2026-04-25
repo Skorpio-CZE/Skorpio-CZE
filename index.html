@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Elektro Trenažér</title>
+    <style>
+        :root { --p: #007AFF; --s: #34C759; --d: #FF3B30; --bg: #F2F2F7; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 15px; display: flex; justify-content: center; touch-action: manipulation; }
+        #q-card { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 100%; max-width: 500px; min-height: 400px; margin-top: 20px; }
+        .info { display: flex; justify-content: space-between; color: #8E8E93; font-size: 13px; margin-bottom: 15px; }
+        h2 { font-size: 18px; line-height: 1.4; color: #1C1C1E; margin-bottom: 20px; }
+        .opts { display: grid; gap: 10px; }
+        button { background: #E5E5EA; border: none; padding: 16px; border-radius: 14px; font-size: 15px; text-align: left; cursor: pointer; transition: 0.2s; width: 100%; }
+        .correct { background: var(--s) !important; color: white; font-weight: bold; }
+        .wrong { background: var(--d) !important; color: white; }
+        #next-btn { background: var(--p); color: white; width: 100%; padding: 18px; border-radius: 14px; margin-top: 20px; font-weight: 600; display: none; border: none; text-align: center; cursor: pointer; }
+        .menu-btn { background: var(--p); color: white; margin-bottom: 10px; text-align: center; font-weight: 600; padding: 20px; border: none; border-radius: 14px; cursor: pointer; }
+        
+        /* Styl pro tlačítko Zpět */
+        .back-btn { background: none; color: #8E8E93; text-align: center; font-size: 14px; margin-top: 30px; text-decoration: underline; padding: 10px; }
+        
+        .final { text-align: center; padding: 40px 0; }
+    </style>
+</head>
+<body>
+
+<div id="q-card">
+    <div id="menu">
+        <h2 style="text-align:center">Vyber si okruh testování:</h2>
+        <div class="opts">
+            <button class="menu-btn" onclick="startTest('vse')">Vše (všechny otázky)</button>
+            <button class="menu-btn" onclick="startTest('technika')">Technika (otázky 1-40)</button>
+            <button class="menu-btn" onclick="startTest('zbytek')">Předpisy a zbytek (41+)</button>
+        </div>
+    </div>
+
+    <div id="game" style="display:none">
+        <div class="info"><span id="counter"></span> <span id="score-live">Skóre: 0</span></div>
+        <h2 id="q-text"></h2>
+        <div id="opts" class="opts"></div>
+        <button id="next-btn" onclick="dalsi()">DALŠÍ OTÁZKA</button>
+        
+        <button class="back-btn" onclick="zpetDoMenu()">← Zpět do menu (ukončit test)</button>
+    </div>
+
+    <div id="res" class="final" style="display:none">
+        <h1 id="perc">0%</h1>
+        <p id="total-text"></p>
+        <button onclick="zpetDoMenu()" class="menu-btn">Hrát znovu</button>
+    </div>
+</div>
+
+<script>
+const vsechnaData = [
+        { q: "1. Jaké jsou mezní hodnoty bezpečného malého napětí živých částí v prostorech normálních?", a: "25V AC / 60V DC", b: "50V AC / 120V DC", c: "12V AC / 25V DC", r: 1, cat: "technika" },
+        { q: "2. Jaké jsou mezní hodnoty bezpečného malého napětí živých částí v prostorech nebezpečných?", a: "25V AC / 60V DC", b: "50V AC / 120V DC", c: "12V AC / 25V DC", r: 0, cat: "technika" },
+        { q: "3. Jaké jsou mezní hodnoty bezpečného malého napětí živých částí v prostorech zvlášť nebezpečných?", a: "25V AC / 60V DC", b: "50V AC / 120V DC", c: "12V AC / 25V DC", r: 2, cat: "technika" },
+        { q: "4. Která norma řeší ochrana před úrazem elektrickým proudem?", a: "ČSN 33 2000-4-41 ed. 3", b: "ČSN 34 1010", c: "ČSN EN 50110-1", r: 0, cat: "technika" },
+        { q: "5. Základní ochrana (ochrana před dotykem živých částí) se provádí:", a: "Základní izolací nebo kryty a přepážkami", b: "Zemněním", c: "Použitím jističů", r: 0, cat: "technika" },
+        { q: "6. Ochrana při poruše (ochrana před dotykem neživých částí) se provádí:", a: "Izolací", b: "Automatickým odpojením od zdroje", c: "Nulováním", r: 1, cat: "technika" },
+        { q: "7. Jaká je barva fázových vodičů v pevné instalaci?", a: "Zelená/žlutá", b: "Světle modrá", c: "Černá, hnědá, šedá", r: 2, cat: "technika" },
+        { q: "8. Jaká je barva středního vodiče (N)?", a: "Světle modrá", b: "Zelená/žlutá", c: "Černá", r: 0, cat: "technika" },
+        { q: "9. Jaká je barva ochranného vodiče (PE)?", a: "Světle modrá", b: "Zelená/žlutá", c: "Hnědá", r: 1, cat: "technika" },
+        { q: "10. Proudový chránič pro doplňkovou ochranu musí mít jmenovitý reziduální proud nepřekračující:", a: "100 mA", b: "300 mA", c: "30 mA", r: 2, cat: "technika" },
+        { q: "11. V síti TN se za bodem rozdělení vodiče PEN na PE a N:", a: "Smějí tyto vodiče znovu spojit", b: "Nesmí tyto vodiče již nikde spojit", c: "Spojí se pouze u spotřebiče", r: 1, cat: "technika" },
+        { q: "12. Jaký je minimální průřez měděného ochranného vodiče PE, pokud není součástí kabelu?", a: "2,5 mm2 mechanicky chráněný / 4 mm2 nechráněný", b: "1,5 mm2", c: "10 mm2", r: 0, cat: "technika" },
+        { q: "13. Zkoušečkou se zjišťuje:", a: "Přítomnost napětí", b: "Velikost odporu", c: "Průtok proudu", r: 0, cat: "technika" },
+        { q: "14. Před prací na el. zařízení se musíme přesvědčit, že je:", a: "Zapnuté", b: "Bez napětí", c: "Uzemněné", r: 1, cat: "technika" },
+        { q: "15. Osoba seznámená může:", a: "Sama projektovat el. zařízení", b: "Obsluhovat jednoduchá zařízení a pracovat v blízkosti pod dozorem", c: "Provádět revize", r: 1, cat: "technika" },
+        { q: "16. Kdo může provádět revize elektrických zařízení?", a: "Osoba poučená", b: "Revizní technik s platným osvědčením", c: "Kdokoliv s vyhláškou 50 (nyní 194/2022)", r: 1, cat: "technika" },
+        { q: "17. Co je to krokové napětí?", a: "Napětí mezi dvěma body na zemi ve vzdálenosti 1m (krok)", b: "Napětí na svorkách motoru", c: "Napětí v zásuvce", r: 0, cat: "technika" },
+        { q: "18. První pomoc: Co uděláte jako první při úrazu el. proudem?", a: "Dáte postiženému napít", b: "Vypnete proud nebo přerušíte kontakt bezpečnými prostředky", c: "Začnete s masáží srdce", r: 1, cat: "technika" },
+        { q: "19. Které prostory jsou z hlediska nebezpečí úrazu nejrizikovější?", a: "Normální", b: "Nebezpečné", c: "Zvlášť nebezpečné (mokro, venkovní prostory)", r: 2, cat: "technika" },
+        { q: "20. Jak často se provádí revize ručního nářadí?", a: "Jednou za 10 let", b: "V pravidelných intervalech dle ČSN 33 1600 ed.2", c: "Revize se neprovádí", r: 1, cat: "technika" },
+        { q: "21. Který z těchto spotřebičů je třídy ochrany II?", a: "Spotřebič s ochranným vodičem", b: "Spotřebič s dvojitou izolací", c: "Spotřebič na bezpečné napětí", r: 1, cat: "technika" },
+        { q: "22. Jaký je minimální stupeň krytí (IP) v prostorech, kde stříká voda?", a: "IP 20", b: "IP 44", c: "IP 67", r: 1, cat: "technika" },
+        { q: "23. Co znamená první číslice v označení krytí IP?", a: "Ochrana před dotykem a předměty", b: "Ochrana před vodou", c: "Odolnost proti nárazu", r: 0, cat: "technika" },
+        { q: "24. Co znamená druhá číslice v označení krytí IP?", a: "Ochrana před prachem", b: "Ochrana před vniknutím vody", c: "Třída izolace", r: 1, cat: "technika" },
+        { q: "25. Smí se pojistky opravovat (např. drátkem)?", a: "Ano", b: "Pouze u motorů", c: "V žádném případě", r: 2, cat: "technika" },
+        { q: "26. Jaké je označení sítě, kde je uzel zdroje uzemněn?", a: "IT", b: "TN", c: "TT", r: 1, cat: "technika" },
+        { q: "27. Vodič PEN v síti TN-C plní funkci:", a: "Pouze pracovní", b: "Pouze ochrannou", c: "Pracovní i ochrannou současně", r: 2, cat: "technika" },
+        { q: "28. Jaký je standardní čas odpojení v síti TN 230V do 32A?", a: "0,4 s", b: "5 s", c: "0,1 s", r: 0, cat: "technika" },
+        { q: "29. Kdo odpovídá za stav elektrického spotřebiče?", a: "Revizní technik", b: "Prodejce", c: "Provozovatel (uživatel)", r: 2, cat: "technika" },
+        { q: "30. Jak se označuje hlavní ochranná svorka v objektu?", a: "HUP", b: "MET (dříve EPS)", c: "PEN", r: 1, cat: "technika" },
+        { q: "31. Smí se v koupelně v zóně 0 instalovat zásuvky na 230V?", a: "Ne", b: "Ano, s chráničem", c: "Ano, s víčkem", r: 0, cat: "technika" },
+        { q: "32. Co musí být v koupelně pro vyrovnání potenciálů?", a: "Doplňkové ochranné pospojování", b: "Instalace bleskosvodu", c: "Větší průřez fázových vodičů", r: 0, cat: "technika" },
+        { q: "33. Jaká je bezpečná hodnota proudu (AC)?", a: "10 mA", b: "30 mA", c: "100 mA", r: 0, cat: "technika" },
+        { q: "34. Co je to impedance vypínací smyčky?", a: "Odpor izolace", b: "Celkový odpor cesty poruchového proudu", c: "Napětí na spotřebiči", r: 1, cat: "technika" },
+        { q: "35. Který přístroj chrání vedení před přetížením?", a: "Vypínač", b: "Jistič", c: "Elektroměr", r: 1, cat: "technika" },
+        { q: "36. Jak se jmenuje osoba odpovědná za elektrické zařízení?", a: "Vedoucí práce", b: "Osoba odpovědná za elektrické zařízení", c: "Revizní technik", r: 1, cat: "technika" },
+        { q: "37. Před započetím práce na el. zařízení bez napětí se provádí:", a: "Jen vizuální kontrola", b: "Odpojení, zajištění, ověření stavu atd.", c: "Ohlášení na policii", r: 1, cat: "technika" },
+        { q: "38. Jaká barva se používá pro 'Stop' tlačítko?", a: "Zelená", b: "Černá", c: "Červená na žlutém podkladu", r: 2, cat: "technika" },
+        { q: "39. Co je to ochrana 'Zábranou'?", a: "Ochrana před úmyslným dotykem", b: "Ochrana před náhodným dotykem", c: "Použití rukavic", r: 1, cat: "technika" },
+        { q: "40. V jakých prostorech se musí používat IP 44 a vyšší?", a: "V ložnici", b: "Venku nebo v prachu", c: "V kanceláři", r: 1, cat: "technika" },
+        { q: "41. Může se vodič PE vypínat nebo jistit?", a: "Ano, jističem", b: "Ano, vypínačem spolu s fází", c: "Ne, nesmí", r: 2, cat: "zbytek" },
+        { q: "42. Jaké napětí je v běžné zásuvce proti zemi?", a: "400 V", b: "230 V", c: "0 V", r: 1, cat: "zbytek" },
+        { q: "43. Co je cílem revize elektrického zařízení?", a: "Zjistit spotřebu", b: "Ověření bezpečnosti", c: "Výměna žárovek", r: 1, cat: "zbytek" },
+        { q: "44. Ochrana oddělením obvodů se značí:", a: "Oddělovací transformátor", b: "Baterie", c: "Zásuvka s kolíkem", r: 0, cat: "zbytek" },
+        { q: "45. Jaký je minimální izolační odpor do 500V?", a: "0,1 MOhm", b: "1,0 MOhm", c: "10 MOhm", r: 1, cat: "zbytek" },
+        { q: "46. Kdo smí obsluhovat elektrická zařízení bez omezení napětí?", a: "Osoba seznámená", b: "Osoba znalá", c: "Osoba poučená", r: 1, cat: "zbytek" },
+        { q: "47. Co značí zkratka SELV?", a: "Safety Extra Low Voltage", b: "Standardní vedení", c: "Systém výkonu", r: 0, cat: "zbytek" },
+        { q: "48. Jaký je rozdíl mezi SELV a PELV?", a: "Není rozdíl", b: "SELV nezemněno, PELV zemněno", c: "SELV je vysoké napětí", r: 1, cat: "zbytek" },
+        { q: "49. Jak se poskytuje pomoc při zasažení bleskem?", a: "Resuscitace při zástavě", b: "Nesmí se sahat", c: "Zemina", r: 0, cat: "zbytek" },
+        { q: "50. Vhodný hasicí přístroj pod napětím?", a: "Vodní", b: "Pěnový", c: "Práškový nebo CO2", r: 2, cat: "zbytek" },
+        { q: "51. První pomoc - popálenina obloukem?", a: "Krém", b: "Chladit vodou, sterilně krýt", c: "Propíchnout", r: 1, cat: "zbytek" },
+        { q: "52. Postižený nedýchá?", a: "Čekat", b: "Resuscitace 30:2", c: "Čpavek", r: 1, cat: "zbytek" },
+        { q: "53. Výška zásuvek v mateřských školách?", a: "Libovolná", b: "Min. 120 cm", c: "Strop", r: 1, cat: "zbytek" },
+        { q: "54. Barva jen pro ochranné účely?", a: "Modrá", b: "Zelená/žlutá", c: "Červená", r: 1, cat: "zbytek" },
+        { q: "55. Symbol spotřebiče třídy III?", a: "Čtverce", b: "Kosočtverec s III", c: "Zem", r: 1, cat: "zbytek" },
+        { q: "56. Co musí být u vchodu do každého objektu?", a: "Hlavní vypínač nebo jistič", b: "Nástěnka", c: "Zásuvka", r: 0, cat: "zbytek" },
+        { q: "57. Kontrola chrániče uživatelem?", a: "Měření přístrojem", b: "Tlačítko T (test)", c: "Zkrat fází", r: 1, cat: "zbytek" },
+        { q: "58. Následek střídavého proudu srdcem?", a: "Tlak", b: "Fibrilace komor", c: "Zvýšení tepu", r: 1, cat: "zbytek" },
+        { q: "59. Kdo smí vyměnit žárovku?", a: "Jen revizní technik", b: "Osoba seznámená (laik)", c: "Nikdo bez zkoušky", r: 1, cat: "zbytek" },
+        { q: "60. Bezpečná hodnota DC proudu?", a: "10 mA", b: "25 mA", c: "120 mA", r: 1, cat: "zbytek" },
+        { q: "61. Jak se značí fázový vodič v technické dokumentaci?", a: "N", b: "L", c: "PE", r: 1, cat: "zbytek" },
+        { q: "62. Jak se značí střední vodič v technické dokumentaci?", a: "L", b: "N", c: "PEN", r: 1, cat: "zbytek" },
+        { q: "63. Jak se značí ochranný vodič v technické dokumentaci?", a: "PE", b: "N", c: "L", r: 0, cat: "zbytek" },
+        { q: "64. Co je to 'živá část'?", a: "Část určená k vedení proudu", b: "Kryt spotřebiče", c: "Uzemňovací tyč", r: 0, cat: "zbytek" },
+        { q: "65. Hasicí přístroj, který se NIKDY nesmí použít na elektro?", a: "Práškový", b: "Sněhový", c: "Vodní nebo pěnový", r: 2, cat: "zbytek" },
+        { q: "66. Jaká je bezpečná vzdálenost od trolejového vedení (vvn)?", a: "1 metr", b: "Alespoň 3 metry (dle napětí)", c: "Stačí se nedotýkat", r: 1, cat: "zbytek" },
+        { q: "68. Co znamená značka 'zákaz pracovat pod napětím'?", a: "Kruh s přeškrtnutou rukou", b: "Modrý čtverec", c: "Zelená šipka", r: 0, cat: "zbytek" },
+        { q: "69. Kdo odpovídá za vybavení pracoviště ochrannými pomůckami?", a: "Revizní technik", b: "Zaměstnavatel (provozovatel)", c: "Výrobce pomůcek", r: 1, cat: "zbytek" },
+        { q: "71. Jaká je barva izolace u vodiče SELV?", a: "Musí být fialová", b: "Standardní barvy (modrá, hnědá...)", c: "Nesmí mít izolaci", r: 1, cat: "zbytek" },
+        { q: "72. Co dělat, když uvidíte spadlé vedení na zemi?", a: "Zvednout ho a odklidit", b: "Nepřibližovat se a hlásit poruchu", c: "Změřit napětí", r: 1, cat: "zbytek" },
+        { q: "73. Může osoba poučená samostatně obsluhovat rozvodny?", a: "Ano, bez omezení", b: "Jen v rozsahu seznámení a pod dohledem", c: "Nesmí tam ani vstoupit", r: 1, cat: "zbytek" },
+        { q: "74. Co je to ochranné pospojování?", a: "Spojení všech neživých částí pro vyrovnání potenciálu", b: "Slepení vodičů páskou", c: "Sériové zapojení jističů", r: 0, cat: "zbytek" },
+        { q: "76. Jaká je platnost osvědčení o odborné způsobilosti?", a: "Navždy", b: "5 let (dle staré vyhlášky 50, nyní dle 194/2022)", c: "Každý rok", r: 1, cat: "zbytek" },
+        { q: "77. Co značí IP 00?", a: "Vodotěsné", b: "Bez ochrany", c: "Prachotěsné", r: 1, cat: "zbytek" },
+        { q: "78. Jak se vyprošťuje osoba z dosahu el. proudu?", a: "Holýma rukama", b: "Izolovaným předmětem nebo vypnutím proudu", c: "Lano za nohy", r: 1, cat: "zbytek" },
+        { q: "79. Který plyn se používá v 'sněhových' hasicích přístrojích?", a: "Kyslík", b: "CO2 (Oxid uhličitý)", c: "Dusík", r: 1, cat: "zbytek" },
+        { q: "80. Co je to 'bezpečná vzdálenost'?", a: "Vzdálenost, kde nehrozí přeskok výboje", b: "Délka kabelu", c: "Výška zásuvky", r: 0, cat: "zbytek" },
+        { q: "81. Min. průřez zemniče z oceli (páska)?", a: "50 mm2", b: "100 mm2 (30x3,5 mm)", c: "200 mm2", r: 1, cat: "zbytek" },
+        { q: "82. Co tvoří vnější ochranu před bleskem (LPS)?", a: "Jen hromosvod", b: "Jímací soustava, svody a uzemnění", c: "Pojistky", r: 1, cat: "zbytek" },
+        { q: "83. Jaká barva signalizuje NEBEZPEČÍ?", a: "Zelená", b: "Bílá", c: "Červená", r: 2, cat: "zbytek" },
+        { q: "84. Co je to 'krokové napětí' v okolí bleskosvodu?", a: "Napětí na schodech", b: "Rozdíl potenciálů mezi nohama při průchodu proudu zemí", c: "Rychlost blesku", r: 1, cat: "zbytek" },
+        { q: "85. Co je to RCD?", a: "Typ jističe", b: "Proudový chránič", c: "Transformátor", r: 1, cat: "zbytek" },
+        { q: "86. Jak se označuje síť, kde jsou všechny části izolované od země?", a: "TN", b: "TT", c: "IT", r: 2, cat: "zbytek" },
+        { q: "87. Čím se měří izolační odpor?", a: "Ampérmetrem", b: "Megaohmmetrem", c: "Vatmetrem", r: 1, cat: "zbytek" },
+        { q: "88. Co je prvním krokem při revizi?", a: "Měření", b: "Zkouška chodu", c: "Důkladná prohlídka", r: 2, cat: "zbytek" },
+        { q: "89. Jaký je hlavní úkol pojistky?", a: "Měřit proud", b: "Přerušit obvod při zkratu nebo přetížení", c: "Zvyšovat napětí", r: 1, cat: "zbytek" },
+        { q: "90. Minimální průřez vodiče PEN v Cu?", a: "4 mm2", b: "10 mm2", c: "2,5 mm2", r: 1, cat: "zbytek" },
+        { q: "91. Minimální průřez vodiče PEN v Al?", a: "10 mm2", b: "16 mm2", c: "25 mm2", r: 1, cat: "zbytek" },
+        { q: "92. Co znamená zkratka AC?", a: "Stejnosměrný proud", b: "Střídavý proud", c: "Akumulátor", r: 1, cat: "zbytek" },
+        { q: "93. Co znamená zkratka DC?", a: "Střídavý proud", b: "Stejnosměrný proud", c: "Dvojitá cesta", r: 1, cat: "zbytek" },
+        { q: "94. Kdo dává první pomoc při úrazu el. proudem?", a: "Jen lékař", b: "Každý přítomný dle svých schopností", c: "Jen revizní technik", r: 1, cat: "zbytek" },
+        { q: "95. Doporučený odpor uzemnění u bleskosvodu?", a: "2 Ohm", b: "10 Ohm", c: "100 Ohm", r: 1, cat: "zbytek" },
+        { q: "96. Co je to 'krokové napětí'?", a: "Napětí na schodech", b: "Napětí mezi nohama při poruše na zemi", c: "Napětí v pohyblivém přívodu", r: 1, cat: "zbytek" },
+        { q: "97. Jaká je barva tlačítka 'Nouzové zastavení' (E-Stop)?", a: "Zelená", b: "Červená na žlutém podkladu", c: "Celé černé", r: 1, cat: "zbytek" },
+        { q: "98. Smí se používat elektrické nářadí s poškozeným kabelem?", a: "Ano, pokud je zalepen páskou", b: "V žádném případě", c: "Jen v suchém prostředí", r: 1, cat: "zbytek" },
+        { q: "99. Co znamená označení 'CE' na spotřebiči?", a: "Cena v eurech", b: "Výrobek splňuje požadavky EU", c: "Česká elektrotechnika", r: 1, cat: "zbytek" },
+        { q: "100. Který orgán provádí dozor nad bezpečností práce (vč. elektro)?", a: "Policie", b: "OIP (Oblastní inspektorát práce)", c: "Hasiči", r: 1, cat: "zbytek" },
+        { q: "101. Jaká je výška zóny 1 v koupelně (nad vanou)?", a: "225 cm od podlahy", b: "150 cm", c: "Není omezena", r: 0, cat: "zbytek" },
+        { q: "102. Co je to 'bezpečný proud' pro člověka (AC)?", a: "Do 10 mA", b: "Do 100 mA", c: "Jakýkoliv, pokud mám boty", r: 0, cat: "zbytek" },
+        { q: "103. Může laik (osoba seznámená) restartovat vypadnutý jistič?", a: "Ne, musí volat revizáka", b: "Ano, jednou, pokud závada netrvá", c: "Jen pokud má gumové rukavice", r: 1, cat: "zbytek" },
+        { q: "104. K čemu slouží dielektrické rukavice?", a: "Proti popálení", b: "Jako ochrana před dotykem živých částí", c: "Proti mechanickému odření", r: 1, cat: "zbytek" },
+        { q: "105. Jak se značí spotřebič s dvojitou nebo zesílenou izolací (třída II)?", a: "Značkou uzemnění", b: "Dvěma čtverci v sobě", c: "Trojúhelníkem", r: 1, cat: "zbytek" },
+        { q: "107. Co je úkolem 'osoby odpovědné za elektrické zařízení'?", a: "Opravovat zásuvky", b: "Zajistit bezpečný provoz a kontroly", c: "Platit faktury za proud", r: 1, cat: "zbytek" },
+        { q: "108. Jaká je minimální výška zásuvek v obytných místnostech?", a: "Není pevně v mm, doporučuje se cca 20 cm", b: "Musí být 120 cm", c: "Musí být u stropu", r: 0, cat: "zbytek" },
+        { q: "109. Jak se jmenuje přístroj na měření izolačního stavu?", a: "Multimetr", b: "Megmet (Megaohmmetr)", c: "Wattmetr", r: 1, cat: "zbytek" },
+        { q: "110. Co se stane s odporem lidského těla, když je pokožka mokrá?", a: "Odpor se zvýší", b: "Odpor se výrazně sníží", c: "Odpor zůstane stejný", r: 1, cat: "zbytek" },
+        { q: "111. Co znamená zkratka vodiče PEN?", a: "Pracovní fázový", b: "Kombinovaný ochranný a střední", c: "Zemnící páska", r: 1, cat: "zbytek" },
+        { q: "112. Kdy se musí provést revize po opravě elektrického zařízení?", a: "Před opětovným uvedením do provozu", b: "Až za rok", c: "Revize není po opravě nutná", r: 0, cat: "zbytek" },
+        { q: "113. Jaká barva se používá pro označení svorky pro pospojování?", a: "Černá", b: "Zelená/žlutá", c: "Modrá", r: 1, cat: "zbytek" },
+        { q: "114. Který spotřebič vyžaduje zapojení ochranného vodiče PE?", a: "Třída II (dvojitá izolace)", b: "Třída I (kovový kryt)", c: "Třída III (nízké napětí)", r: 1, cat: "zbytek" },
+        { q: "115. Co znamená symbol blesku v trojúhelníku?", a: "Křehké zboží", b: "Výstraha - pod napětím", c: "Zákaz kouření", r: 1, cat: "zbytek" },
+        { q: "116. Co dělat při požáru elektroinstalace?", a: "Hasit vodou", b: "Vypnout proud a hasit práškovým/CO2 přístrojem", c: "Foukat do ohně", r: 1, cat: "zbytek" },
+        { q: "117. Hlavní výhoda jističe oproti pojistce?", a: "Lze jej znovu zapnout", b: "Je levnější", c: "Pojistka je bezpečnější", r: 0, cat: "zbytek" },
+        { q: "118. Co je to 'bludný proud'?", a: "Proud, který teče mimo vodiče (v zemi/konstrukcích)", b: "Proud, který nikdo neměří", c: "Proud v baterii", r: 0, cat: "zbytek" },
+        { q: "119. Jak se nazývá schéma, které ukazuje vnitřní zapojení přístroje?", a: "Situační plán", b: "Schéma zapojení", c: "Soupis materiálu", r: 1, cat: "zbytek" },
+        { q: "120. Který vodič se v zásuvce 230V připojuje na kolík?", a: "Fázový (L)", b: "Ochranný (PE)", c: "Střední (N)", r: 1, cat: "zbytek" },
+        { q: "121. V síti TN-S jsou vodiče PE a N:", a: "Sloučeny do jednoho vodiče PEN", b: "Vedeny odděleně v celé síti", c: "Spojeny pouze v zásuvce", r: 1, cat: "zbytek" },
+        { q: "122. Jaká je barva tlačítka pro RESET (obnovení funkce)?", a: "Červená", b: "Modrá nebo bílá", c: "Zelená", r: 1, cat: "zbytek" },
+        { q: "123. Co znamená písmeno 'T' v označení sítě (např. TN)?", a: "Transformátor", b: "Terra (uzemnění)", c: "Tlak", r: 1, cat: "zbytek" },
+        { q: "124. Co znamená písmeno 'N' v označení sítě (např. TN)?", a: "Nula", b: "Neutral (připojení k uzlu zdroje)", c: "Nebezpečí", r: 1, cat: "zbytek" },
+        { q: "125. Co znamená zkratka 'LPS'?", a: "Lidová pomoc silnoproudu", b: "Systém ochrany před bleskem", c: "Levná pojistná skříň", r: 1, cat: "zbytek" },
+        { q: "126. Jaká je lhůta revizí ručního nářadí skup. B (v držení)?", a: "Jednou za měsíc", b: "Jednou za 6 měsíců", c: "Jednou za rok", r: 1, cat: "zbytek" },
+        { q: "127. Jaký je minimální průřez měděného vodiče pro pevné světelné instalace?", a: "0,75 mm2", b: "1,5 mm2", c: "2,5 mm2", r: 1, cat: "zbytek" },
+        { q: "128. Jaký je minimální průřez měděného vodiče pro zásuvkové obvody 230V?", a: "1,5 mm2", b: "2,5 mm2", c: "4 mm2", r: 1, cat: "zbytek" },
+        { q: "129. Co značí doplňkové písmeno 'C' v síti TN-C?", a: "Combined (vodiče PE a N jsou sloučeny)", b: "Clean (čistá zem)", c: "Copper (měď)", r: 0, cat: "zbytek" },
+        { q: "130. Co značí doplňkové písmeno 'S' v síti TN-S?", a: "Simple (jednoduchá)", b: "Separated (vodiče PE a N jsou odděleny)", c: "Strong (silná)", r: 1, cat: "zbytek" },
+        { q: "131. Který z těchto materiálů je nejlepším vodičem?", a: "Hliník", b: "Měď", c: "Železo", r: 1, cat: "zbytek" },
+        { q: "132. Jaká je barva vodiče pro stejnosměrné (DC) systémy - kladný pól?", a: "Modrá", b: "Červená (nebo tmavě rudá)", c: "Černá", r: 1, cat: "zbytek" },
+        { q: "133. Jaká je barva vodiče pro stejnosměrné (DC) systémy - záporný pól?", a: "Červená", b: "Černá (nebo tmavě modrá)", c: "Bílá", r: 1, cat: "zbytek" },
+        { q: "134. Maximální dovolené dotykové napětí v normálním prostředí?", a: "24 V", b: "50 V", c: "230 V", r: 1, cat: "zbytek" },
+        { q: "135. Jak se nazývá ochrana, která brání neúmyslnému dotyku částí pod napětím?", a: "Ochrana zábranou", b: "Ochrana izolací", c: "Ochrana polohou", r: 0, cat: "zbytek" },
+        { q: "136. Jaká je předepsaná barva izolace pro vodič PEN?", a: "Světle modrá s černými pruhy", b: "Zelená/žlutá s modrým označením na koncích", c: "Čistě černá", r: 1, cat: "zbytek" },
+        { q: "137. Co je to 'bezpečný oddělovací transformátor'?", a: "Každé trafo v dílně", b: "Trafo s ochranným oddělením obvodů", c: "Svářečka", r: 1, cat: "zbytek" },
+        { q: "138. Smí se v síti TN-S jistit střední vodič (N)?", a: "Ano, samostatnou pojistkou", b: "Ne, pokud není odpojován současně s fázemi", c: "Vždy se musí jistit", r: 1, cat: "zbytek" },
+        { q: "139. Co je to 'jmenovité napětí'?", a: "Napětí, na které je zařízení určeno", b: "Napětí, které naměříme multimetrem", c: "Maximální napětí izolace", r: 0, cat: "zbytek" },
+        { q: "140. Jak se nazývá prostor, kde je instalováno el. zařízení?", a: "Elektrická stanice", b: "Elektrický prostor", c: "Rozvodna", r: 1, cat: "zbytek" },
+        { q: "141. Kdo smí provádět práce na el. zařízení pod napětím (PN)?", a: "Osoba poučená", b: "Osoba znalá s odpovídající praxí a vybavením", c: "Každý, kdo má rukavice", r: 1, cat: "zbytek" },
+        { q: "142. Co je to 'zkrat'?", a: "Vysoký odpor v obvodu", b: "Nízkoimpedanční spojení mezi dvěma body s různým potenciálem", c: "Vypnutí jističe", r: 1, cat: "zbytek" },
+        { q: "143. Co je to 'přetížení'?", a: "Stav, kdy obvodem teče proud vyšší než jmenovitý, ale obvod je v pořádku", b: "Porucha izolace", c: "Pád stromu na vedení", r: 0, cat: "zbytek" },
+        { q: "144. Jak se označuje ochrana malým napětím bez uzemnění?", a: "PELV", b: "SELV", c: "FELV", r: 1, cat: "zbytek" },
+        { q: "145. Jak se označuje ochrana malým napětím, která může být uzemněna?", a: "SELV", b: "PELV", c: "FELV", r: 1, cat: "zbytek" },
+        { q: "146. Jak se změní směr otáčení 3f elektromotoru?", a: "Otočením o 180 stupňů", b: "Záměnou kterýchkoli dvou fází", c: "Výměnou vypínače", r: 1, cat: "zbytek" },
+        { q: "147. Co je to 'FELV'?", a: "Bezpečné napětí s ochranou proti dotyku", b: "Malé napětí pro funkční účely, které nesplňuje požadavky na SELV/PELV", c: "Vysoké napětí", r: 1, cat: "zbytek" },
+        { q: "148. Jaká je barva signalizace 'Vše v pořádku / Normální stav'?", a: "Modrá", b: "Zelená", c: "Bílá", r: 1, cat: "zbytek" },
+        { q: "149. Co znamená IP X4?", a: "Ochrana proti prachu", b: "Ochrana proti stříkající vodě", c: "Ochrana proti ponoření", r: 1, cat: "zbytek" },
+        { q: "150. Co znamená IP 6X?", a: "Ochrana proti dešti", b: "Prachotěsné", c: "Ochrana proti dotyku prstem", r: 1, cat: "zbytek" },
+        { q: "151. Jaká je lhůta revizí v prostorech s nebezpečím výbuchu?", a: "5 let", b: "2 roky", c: "Každý rok", r: 1, cat: "zbytek" },
+        { q: "152. Jak se značí střídavý proud?", a: "Symbol = (rovnítko)", b: "Symbol ~ (vlnovka)", c: "Tečkami", r: 1, cat: "zbytek" },
+        { q: "153. Co je to 'vodič pospojování'?", a: "Vodič spojující části pro vyrovnání potenciálu", b: "Prodlužovačka", c: "Přívod k motoru", r: 0, cat: "zbytek" },
+        { q: "154. Jaký je rozdíl mezi dozorem a dohledem?", a: "Není v tom rozdíl", b: "Dozor je neustálý, dohled je občasná kontrola", c: "Dozor provádí jen policie", r: 1, cat: "zbytek" },
+        { q: "155. Kdo je 'osoba poučená' dle NV 194/2022 Sb.?", a: "Elektrikář s maturitou", b: "Pracovník seznámený s riziky a pravidly pro konkrétní činnost", c: "Student vysoké školy", r: 1, cat: "zbytek" },
+        { q: "156. Kdo je 'osoba znalá'?", a: "Každý, kdo má zkoušku", b: "Pracovník s elektrotechnickým vzděláním a zkouškou", c: "Kutil s praxí", r: 1, cat: "zbytek" },
+        { q: "157. Co musí obsahovat zpráva o revizi?", a: "Cenu za práci", b: "Nálezy, naměřené hodnoty a závěr o bezpečnosti", c: "Seznam použitého nářadí", r: 1, cat: "zbytek" },
+        { q: "158. Jak se označuje zóna v koupelně přímo nad vanou (do 2,25m)?", a: "Zóna 0", b: "Zóna 1", c: "Zóna 2", r: 1, cat: "zbytek" },
+        { q: "159. Jaký přístroj se nesmí instalovat v zóně 1 v koupelně?", a: "Průtokový ohřívač vody", b: "Zásuvka na 230V", c: "Sprchové čerpadlo", r: 1, cat: "zbytek" },
+        { q: "160. Co je to 'pracoviště' z hlediska elektro?", a: "Celá budova", b: "Vymezený prostor pro práci na el. zařízení", c: "Pouze dílna", r: 1, cat: "zbytek" },
+        { q: "161. Jaká je barva značky 'Příkaz' (např. nasaď si brýle)?", a: "Žlutá", b: "Modrá", c: "Zelená", r: 1, cat: "zbytek" },
+        { q: "162. Čím měříme elektrický proud?", a: "Voltmetrem", b: "Ampérmetrem", c: "Ohmmetrem", r: 1, cat: "zbytek" },
+        { q: "163. Jak se nazývá porucha izolace mezi fází a zemí?", a: "Zkrat", b: "Zemní spojení", c: "Přetížení", r: 1, cat: "zbytek" },
+        { q: "164. Co je to 'bezpečnostní tabulka'?", a: "Reklama výrobce", b: "Kombinace barev a symbolů pro sdělení bezpečnostní informace", c: "Návod k obsluze", r: 1, cat: "zbytek" },
+        { q: "165. Která barva vodiče se nesmí nikdy přeznačit?", a: "Černá", b: "Zelená/žlutá", c: "Hnědá", r: 1, cat: "zbytek" },
+        { q: "166. Jaká je frekvence v naší el. síti?", a: "50 Hz", b: "60 Hz", c: "100 Hz", r: 0, cat: "zbytek" },
+        { q: "167. Jaká je barva izolace pro řídicí obvody napájené střídavým napětím?", a: "Modrá", b: "Červená", c: "Oranžová", r: 1, cat: "zbytek" },
+        { q: "168. Jaká je barva izolace pro řídicí obvody napájené ze vnějšího zdroje (pod napětím i po vypnutí hlavního vypínače)?", a: "Červená", b: "Oranžová", c: "Bílá", r: 1, cat: "zbytek" },
+        { q: "169. Jak zní Ohmův zákon?", a: "U = R + I", b: "R = U / I", c: "I = R / U", r: 1, cat: "zbytek" },
+        { q: "170. V jakých jednotkách se udává výkon?", a: "Volt [V]", b: "Ampér [A]", c: "Watt [W]", r: 2, cat: "zbytek" },
+        { q: "171. Co znamená 'odpojení pro zajištění bezpečnosti'?", a: "Vypnutí jističe", b: "Viditelné přerušení všech fázových vodičů", c: "Vytočení žárovky", r: 1, cat: "zbytek" },
+        { q: "172. Jaká je frekvence 50 Hz v sekundách?", a: "Perioda trvá 0,02 s", b: "Perioda trvá 1 s", c: "Perioda trvá 0,5 s", r: 0, cat: "zbytek" },
+        { q: "173. Co je to 'krokové napětí'?", a: "Napětí na schodech", b: "Rozdíl potenciálů mezi dvěma body na zemi ve vzdálenosti 1m", c: "Napětí při chůzi", r: 1, cat: "zbytek" },
+        { q: "174. Čím se měří impedance vypínací smyčky?", a: "Ohmmetrem", b: "Speciálním měřičem impedance", c: "Zkoušečkou", r: 1, cat: "zbytek" },
+        { q: "175. Jak se dělí prostory z hlediska nebezpečí úrazu?", a: "Suché a mokré", b: "Normální, nebezpečné, zvlášť nebezpečné", c: "Vnitřní a venkovní", r: 1, cat: "zbytek" },
+        { q: "176. Co je to 'osvětlení únikových cest'?", a: "Světlo na chodbě", b: "Nouzové osvětlení napájené ze záložního zdroje", c: "Baterka u dveří", r: 1, cat: "zbytek" },
+        { q: "177. Jaký je maximální proud protékající tělem, který se považuje za bezpečný (DC)?", a: "10 mA", b: "25 mA", c: "60 mA", r: 1, cat: "zbytek" },
+        { q: "178. Jak se značí vodič, který je současně střední i ochranný?", a: "NPE", b: "PEN", c: "PNE", r: 1, cat: "zbytek" },
+        { q: "179. Který z těchto přístrojů nereaguje na zkrat?", a: "Pojistka", b: "Tepelné relé", c: "Jistič", r: 1, cat: "zbytek" },
+        { q: "180. Co je to 'stupňovitá ochrana před přepětím'?", a: "Více jističů za sebou", b: "Kombinace svodičů bleskových proudů a přepětí (T1, T2, T3)", c: "Silnější izolace", r: 1, cat: "zbytek" },
+        { q: "181. Co znamená zkratka 'UPS'?", a: "Univerzální proudová svorka", b: "Zdroj nepřerušovaného napájení", c: "Uzemnění pro sítě", r: 1, cat: "zbytek" },
+        { q: "182. Jakou barvu má obvykle tlačítko START?", a: "Červenou", b: "Černou nebo zelenou", c: "Modrou", r: 1, cat: "zbytek" },
+        { q: "183. Jak se značí hlavní vypínač stroje v dokumentaci?", a: "QS", b: "KM", c: "FA", r: 0, cat: "zbytek" },
+        { q: "184. Co znamená žlutá bezpečnostní barva?", a: "Zákaz jednání", b: "Výstraha a pozor", c: "Bezpečí", r: 1, cat: "zbytek" },
+        { q: "185. Co znamená zelená bezpečnostní barva?", a: "Pozor - hrozí pád", b: "Bezpečí, únikové cesty", c: "Příkaz", r: 1, cat: "zbytek" },
+        { q: "186. Co je to 'jmenovitý proud'?", a: "Proud, který přístrojem protéká při zkratu", b: "Maximální trvalý pracovní proud, pro který je přístroj navržen", c: "Proud v zásuvce", r: 1, cat: "zbytek" },
+        { q: "187. Smí se používat k hašení elektroinstalace pod napětím písek?", a: "Ne", b: "Ano, je to suchý izolant", c: "Jen pokud je mořský", r: 1, cat: "zbytek" },
+        { q: "188. Co je to 'vnější vliv'?", a: "Nálada revizního technika", b: "Působení okolí na el. zařízení (teplota, vlhkost, prach)", c: "Cena elektřiny", r: 1, cat: "zbytek" },
+        { q: "189. Ochrana krytem IP 2X znamená ochranu před?", a: "Prstem", b: "Vniknutím vody", c: "Jemným prachem", r: 0, cat: "zbytek" },
+        { q: "190. Jaká je barva fázového vodiče u pohyblivých přívodů (prodlužovačky)?", a: "Zelená", b: "Hnědá nebo černá", c: "Modrá", r: 1, cat: "zbytek" },
+        { q: "191. K čemu slouží hlavní vypínač?", a: "K regulaci otáček", b: "K celkovému odpojení od zdroje", c: "Jako dálkové ovládání", r: 1, cat: "zbytek" },
+        { q: "192. Jaký je minimální průřez měděného vodiče pospojování, je-li mechanicky chráněn?", a: "2,5 mm2", b: "4 mm2", c: "6 mm2", r: 0, cat: "zbytek" },
+        { q: "193. Jaký je minimální průřez měděného vodiče pospojování, není-li mechanicky chráněn?", a: "2,5 mm2", b: "4 mm2", c: "10 mm2", r: 1, cat: "zbytek" },
+        { q: "194. Jak se značí ochrana elektrickým oddělením pro jeden spotřebič?", a: "SELV", b: "Ochranné oddělení", c: "PELV", r: 1, cat: "zbytek" },
+        { q: "195. Jaká je lhůta revizí v prostorech s mokrem (venkovní prostředí)?", a: "1 rok", b: "2 roky", c: "5 let", r: 0, cat: "zbytek" },
+        { q: "196. Jaká je lhůta revizí v kancelářích (normální prostředí)?", a: "2 roky", b: "5 let", c: "10 let", r: 1, cat: "zbytek" },
+        { q: "197. Kdo může pracovat na el. zařízení bez napětí po jeho zajištění?", a: "Pouze osoba znalá", b: "Osoba poučená (samostatně) a osoba seznámená (pod dohledem)", c: "Nikdo bez revizního průkazu", r: 1, cat: "zbytek" },
+        { q: "198. Jaká je barva světelné návěsti 'Nouzový stav / Alarm'?", a: "Žlutá", b: "Červená", c: "Modrá", r: 1, cat: "zbytek" },
+        { q: "199. Co je to 'jmenovitý reziduální proud' u chrániče?", a: "Proud, který protéká fází", b: "Proud, při kterém musí chránič rozpojit obvod", c: "Maximální zkratový proud", r: 1, cat: "zbytek" },
+        { q: "200. Smí se v koupelně v zóně 2 instalovat vypínač osvětlení?", a: "Ne", b: "Ano, pokud je na malé napětí SELV nebo má krytí aspoň IP 44", c: "Ano, bez omezení", r: 1, cat: "zbytek" },
+        { q: "201. Jaký je minimální počet svodů hromosvodu na budově s obvodem do 20m?", a: "1 svod", b: "2 svody", c: "Dle počtu oken", r: 1, cat: "zbytek" },
+        { q: "202. Jak se nazývá osoba, která má ukončené elektrotechnické vzdělání?", a: "Osoba poučená", b: "Osoba znalá", c: "Osoba proškolená", r: 1, cat: "zbytek" },
+        { q: "203. Jak se nazývá spojení neživých částí k zemi?", a: "Nulování", b: "Uzemnění", c: "Izolování", r: 1, cat: "zbytek" },
+        { q: "204. Co je to 'přechodový odpor'?", a: "Odpor kabelu", b: "Odpor v místě spoje dvou vodičů", c: "Odpor izolace", r: 1, cat: "zbytek" },
+        { q: "205. Jakou barvu má vodič pro pospojování v datových rozvaděčích?", a: "Černou", b: "Zelenou/žlutou", c: "Modrou", r: 1, cat: "zbytek" },
+        { q: "206. Jaká je bezpečná hodnota dotykového napětí v prostorech zvlášť nebezpečných (AC)?", a: "50 V", b: "24 V", c: "12 V", r: 2, cat: "zbytek" },
+        { q: "207. Smí se v síti TN-C-S použít 4-pólový proudový chránič?", a: "Ne", b: "Ano, v místě, kde jsou již vodiče PE a N rozděleny", c: "Jen u motorů", r: 1, cat: "zbytek" },
+        { q: "208. Co se stane, když se v síti za chráničem spojí modrý (N) a zelenožlutý (PE)?", a: "Nic", b: "Chránič okamžitě vybaví (vypne)", c: "Shoří pojistka", r: 1, cat: "zbytek" },
+        { q: "209. Co je to 'selektivita' jisticích přístrojů?", a: "Vypínání všech jističů najednou", b: "Vypne pouze jistič nejblíže místu poruchy", c: "Výběr jističe podle barvy", r: 1, cat: "zbytek" },
+        { q: "210. Jaký je symbol pro uzemnění?", a: "Tři vodorovné čárky pod sebou (do pyramidy) se svislou čarou", b: "Kruh s křížkem", c: "Dva čtverce", r: 0, cat: "zbytek" },
+        { q: "211. Co je to 'jiskrová bezpečnost'?", a: "Ochrana před bleskem", b: "Ochrana v prostředí s nebezpečím výbuchu (omezení energie)", c: "Rychlé vypnutí jističe", r: 1, cat: "zbytek" },
+        { q: "212. Jak se značí svorka pro připojení středního vodiče?", a: "L", b: "N", c: "PE", r: 1, cat: "zbytek" },
+        { q: "213. Jaký je minimální průřez měděného přívodního vodiče pro domovní přípojku?", a: "6 mm2", b: "10 mm2", c: "16 mm2", r: 1, cat: "zbytek" },
+        { q: "214. Kdo vystavuje 'Zápis o zkoušce' po opravě stroje?", a: "Údržbář", b: "Pracovník znalý, který opravu provedl", c: "Vrátný", r: 1, cat: "zbytek" },
+        { q: "215. Co znamená zkratka 'PEN'?", a: "Pouze Erární Nula", b: "Sjednocený ochranný (PE) a střední (N) vodič", c: "Pevný Elektrický Náboj", r: 1, cat: "zbytek" },
+        { q: "216. Jaká je barva izolace vodiče pro uzemnění?", a: "Modrá", b: "Zelená/žlutá", c: "Černá", r: 1, cat: "zbytek" },
+        { q: "217. Musí být kovové zárubně dveří v koupelně pospojovány?", a: "Vždy", b: "Dle ČSN 33 2000-7-701 ed.2 již obvykle nemusí (pokud nejsou cizí vodivou částí)", c: "Nesmí být", r: 1, cat: "zbytek" },
+        { q: "218. Jak se zkouší správná funkce proudového chrániče při revizi?", a: "Zkratem v zásuvce", b: "Měřením vybavovacího proudu a času speciálním přístrojem", c: "Vizuálně", r: 1, cat: "zbytek" },
+        { q: "219. Co je to 'bezpečný odpor uzemnění' hlavního domovního uzemnění?", a: "Co nejnižší, doporučuje se do 15 Ohm (u bleskosvodu 10 Ohm)", b: "Musí být přesně 100 Ohm", c: "Na odporu nezáleží", r: 0, cat: "zbytek" },
+        { q: "220. Jaká je barva vodiče pro uzemnění bleskosvodu v zemi?", a: "Zelená", b: "Bez izolace (pozinkovaná ocel, nerez)", c: "Červená", r: 1, cat: "zbytek" },
+        { q: "221. Která norma definuje barvy vodičů?", a: "ČSN 33 0165 ed. 2", b: "ČSN 34 1010", c: "Zákoník práce", r: 0, cat: "zbytek" },
+        { q: "222. Co znamená značka 'vlnovka v kruhu' na stroji?", a: "Stejnosměrný proud", b: "Střídavý proud", c: "Pozor - horké", r: 1, cat: "zbytek" },
+        { q: "223. Co je to 'ochranný prostor' u bleskosvodu?", a: "Celá zahrada", b: "Prostor chráněný před přímým úderem blesku", c: "Vnitřek rozvaděče", r: 1, cat: "zbytek" },
+        { q: "224. Jak se značí fázové vodiče v trojfázové soustavě?", a: "L1, L2, L3", b: "A, B, C", c: "+, -, 0", r: 0, cat: "zbytek" },
+        { q: "225. Jaký je rozdíl mezi jističem charakteristiky B a C?", a: "V barvě páčky", b: "V násobku proudu pro elektromagnetickou spoušť (C je 'pomalejší' pro motory)", c: "B je pro stejnosměrný proud", r: 1, cat: "zbytek" },
+        { q: "226. Smí se v prostoru s nebezpečím výbuchu používat mobilní telefon?", a: "Ano, bez omezení", b: "Pouze v provedení 'Ex' (antivýbušné)", c: "Jen když je vypnutá Wi-Fi", r: 1, cat: "zbytek" },
+        { q: "227. Co je to 'napětí krok-sun'?", a: "Taneční krok", b: "Bezpečná technika pohybu v blízkosti spadlého drátu VVN", c: "Délka kroku", r: 1, cat: "zbytek" },
+        { q: "228. Jaký je nejvyšší dovolený proud protékající tělem při 50 Hz, který nezpůsobí svalovou křeč?", a: "Cca 10-15 mA", b: "30 mA", c: "100 mA", r: 0, cat: "zbytek" },
+        { q: "229. Kdo odpovídá za provádění pravidelných revizí v nájemním domě?", a: "Nájemník", b: "Majitel (provozovatel) objektu", c: "ČEZ", r: 1, cat: "zbytek" },
+        { q: "230. Co značí IP X8?", a: "Ochrana proti dešti", b: "Trvalé ponoření do vody", c: "Vodotěsnost do 1 metru", r: 1, cat: "zbytek" },
+        { q: "231. Jaká je barva izolace pro řídicí obvody napájené stejnosměrným napětím (DC)?", a: "Modrá", b: "Tmavě modrá", c: "Červená", r: 1, cat: "zbytek" },
+        { q: "232. Co je to 'ochrana polohou'?", a: "Umístění zařízení mimo dosah (např. vysoko)", b: "Otočení stroje ke zdi", c: "Práce vleže", r: 0, cat: "zbytek" },
+        { q: "233. Jak se značí svorka pro fázový vodič první fáze?", a: "U nebo L1", b: "V nebo L2", c: "W nebo L3", r: 0, cat: "zbytek" },
+        { q: "234. Jak se značí svorka pro fázový vodič druhé fáze?", a: "U", b: "V nebo L2", c: "W", r: 1, cat: "zbytek" },
+        { q: "235. Jak se značí svorka pro fázový vodič třetí fáze?", a: "U", b: "V", c: "W nebo L3", r: 2, cat: "zbytek" },
+        { q: "236. Co znamená značka 'blesk v šípu' orientovaný dolů?", a: "Výstraha - elektrické zařízení", b: "Pozor na déšť", c: "Konec vedení", r: 0, cat: "zbytek" },
+        { q: "237. Smí se v blízkosti akumulátorů manipulovat s otevřeným ohněm?", a: "Ano", b: "Ne, hrozí výbuch vodíku", c: "Jen při větrání", r: 1, cat: "zbytek" },
+        { q: "238. Co je to 'vodič pospojování'?", a: "Vodič zajišťující ochranu před dotykem", b: "Vodič k vyrovnání potenciálů", c: "Vodič v motoru", r: 1, cat: "zbytek" },
+        { q: "239. Jaký je minimální průřez měděného uzemňovacího přívodu (v zemi)?", a: "16 mm2", b: "25 mm2", c: "50 mm2", r: 1, cat: "zbytek" },
+        { q: "240. Jaká je barva izolace pro vodiče, které zůstávají pod napětím i po vypnutí hlavního vypínače?", a: "Oranžová", b: "Černá", c: "Žlutá", r: 0, cat: "zbytek" },
+        { q: "241. Co značí označení 'IP 4X'?", a: "Ochrana před stříkající vodou", b: "Ochrana před vniknutím předmětů větších než 1 mm (drátem)", c: "Ochrana před prachem", r: 1, cat: "zbytek" },
+        { q: "242. Kdo může pracovat na el. zařízení pod napětím (v blízkosti)?", a: "Osoba poučená pod dohledem osoby znalé", b: "Pouze laik", c: "Každý s oprávněním B", r: 0, cat: "zbytek" },
+        { q: "243. Jaká je frekvence 50 Hz vyjádřená jako čas periody?", a: "0,02 s", b: "0,5 s", c: "1 s", r: 0, cat: "zbytek" },
+        { q: "244. Co je to 'bezpečná vzdálenost' při práci v blízkosti el. zařízení?", a: "Vzdálenost, pod kterou se nesmí přiblížit žádná část těla ani nářadí", b: "Délka natažené ruky", c: "2 metry od plotu", r: 0, cat: "zbytek" },
+        { q: "245. Čím se měří impedance vypínací smyčky?", a: "Multimetrem", b: "Speciálním přístrojem (např. Eurotest)", c: "Zkoušečkou", r: 1, cat: "zbytek" },
+        { q: "246. Co je to 'oznámení o zahájení prací'?", a: "Informování odpovědné osoby o začátku činnosti na el. zařízení", b: "Dopis na stavební úřad", c: "SMS zprávu rodině", r: 0, cat: "zbytek" },
+        { q: "247. Jak se kontroluje beznapěťový stav?", a: "Dotykem hřbetem ruky", b: "Dvoupólovou zkoušečkou", c: "Vypnutím jističe", r: 1, cat: "zbytek" },
+        { q: "248. Co je to 'zkratovací souprava'?", a: "Pomůcka pro zajištění pracoviště po odpojení", b: "Sada pojistek", c: "Nářadí pro opravu jističů", r: 0, cat: "zbytek" },
+        { q: "249. Jaká je barva značky 'Úniková cesta'?", a: "Červená", b: "Zelená s bílým symbolem", c: "Modrá", r: 1, cat: "zbytek" },
+        { q: "250. Jaký je úkol 'dozoru'?", a: "Občasná kontrola", b: "Nepřetržité sledování bezpečnosti pracujících", c: "Psaní deníku", r: 1, cat: "zbytek" },
+        { q: "251. Co znamená 'L' v technické dokumentaci?", a: "Light (světlo)", b: "Line (fázový vodič)", c: "Low (nízké)", r: 1, cat: "zbytek" },
+        { q: "252. Co znamená 'N' v technické dokumentaci?", a: "Negativní", b: "Neutral (střední vodič)", c: "Nebezpečí", r: 1, cat: "zbytek" },
+        { q: "253. Co znamená 'PE' v technické dokumentaci?", a: "Protective Earth (ochranný vodič)", b: "Power Electric", c: "Permanent Earth", r: 0, cat: "zbytek" },
+        { q: "254. Jaký je rozdíl mezi úrazem proudem AC a DC?", a: "DC je vždy bezpečný", b: "AC způsobuje křeče (fibrilaci), DC způsobuje spíše elektrolytický rozklad a popáleniny", c: "Není v tom rozdíl", r: 1, cat: "zbytek" },
+        { q: "255. Co je to 'krokové napětí'?", a: "Napětí na schodech", b: "Potenciálový rozdíl mezi nohama při průchodu poruchového proudu zemí", c: "Napětí v zásuvce", r: 1, cat: "zbytek" },
+        { q: "256. Jaký hasicí přístroj použijete na elektrické zařízení pod napětím v uzavřené místnosti?", a: "Vodní", b: "Sněhový (CO2) nebo práškový", c: "Pěnový", r: 1, cat: "zbytek" },
+        { q: "257. Co znamená zkratka ČSN?", a: "Česká státní norma", b: "Česká soustava napětí", c: "Čistě schválená norma", r: 0, cat: "zbytek" },
+        { q: "258. Jak se značí ochrana malým napětím?", a: "SELV, PELV, FELV", b: "A, B, C", c: "IP 00", r: 0, cat: "zbytek" },
+        { q: "259. Kdo smí projektovat elektrická zařízení?", a: "Každý elektrikář", b: "Osoba znalá s příslušným oprávněním (projektant)", c: "Revizní technik", r: 1, cat: "zbytek" },
+        { q: "260. Jaká je barva hnědá v silových obvodech?", a: "Střední vodič", b: "Fázový vodič", c: "Ochranný vodič", r: 1, cat: "zbytek" },
+        { q: "261. Co je to 'neživá část'?", a: "Vodivá část zařízení, které se lze dotknout a která při poruše může být pod napětím", b: "Dřevěná podložka", c: "Kabel bez izolace", r: 0, cat: "zbytek" },
+        { q: "262. Co znamená zkratka IP v elektrotechnice?", a: "Ingress Protection (stupeň krytí)", b: "Internet Protocol", c: "Izolační pevnost", r: 0, cat: "zbytek" },
+        { q: "263. Jak se nazývá přístroj, který chrání motor před spálením při výpadku jedné fáze?", a: "Jistič", b: "Nadproudové (tepelné) relé", c: "Vypínač", r: 1, cat: "zbytek" },
+        { q: "264. Co je to 'fázové napětí'?", a: "Napětí mezi fází a zemí (230V)", b: "Napětí mezi dvěma fázemi (400V)", c: "Napětí v baterii", r: 0, cat: "zbytek" },
+        { q: "265. Co je to 'sdružené napětí'?", a: "Napětí mezi fází a zemí", b: "Napětí mezi dvěma fázemi (400V)", c: "Součet všech napětí", r: 1, cat: "zbytek" },
+        { q: "266. Jaká je barva izolace vodiče PE v ohebných šňůrách?", a: "Zelená/žlutá", b: "Světle modrá", c: "Černá", r: 0, cat: "zbytek" },
+        { q: "267. Co dělat s postiženým po úrazu el. proudem, i když vypadá v pořádku?", a: "Pustit ho domů", b: "Zajistit lékařské vyšetření (riziko vnitřních popálenin a zástavy)", c: "Dát mu kávu", r: 1, cat: "zbytek" },
+        { q: "268. Jak se značí sítě IT?", a: "Sítě se zemněným uzlem", b: "Izolované sítě (nebo spojené se zemí přes velkou impedanci)", c: "Sítě s nulováním", r: 1, cat: "zbytek" },
+        { q: "269. K čemu slouží zkoušečka 'vadaska'?", a: "K měření frekvence", b: "Ke zjištění přítomnosti napětí a rozlišení fáze", c: "K měření délky kabelu", r: 1, cat: "zbytek" },
+        { q: "270. Co je hlavním účelem uzemnění?", a: "Snížit spotřebu", b: "Zajistit bezpečnost a správnou funkci ochran", c: "Aby kabely lépe držely", r: 1, cat: "zbytek" }
+    ];
+
+    let aktualniOtazky = [];
+let index = 0;
+let skore = 0;
+let zodpovezeno = false;
+
+function startTest(typ) {
+    if(typ === 'vse') {
+        aktualniOtazky = [...vsechnaData].sort(() => Math.random() - 0.5);
+    } else {
+        aktualniOtazky = vsechnaData.filter(ot => ot.cat === typ).sort(() => Math.random() - 0.5);
+    }
+    
+    index = 0;
+    skore = 0;
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('res').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    ukazOtazku();
+}
+
+function ukazOtazku() {
+    zodpovezeno = false;
+    const q = aktualniOtazky[index];
+    document.getElementById('q-text').innerText = q.q;
+    document.getElementById('counter').innerText = `Otázka: ${index + 1} / ${aktualniOtazky.length}`;
+    document.getElementById('score-live').innerText = `Skóre: ${skore}`;
+    document.getElementById('next-btn').style.display = 'none';
+    
+    const divOpts = document.getElementById('opts');
+    divOpts.innerHTML = '';
+    
+    [q.a, q.b, q.c].forEach((text, i) => {
+        const btn = document.createElement('button');
+        btn.innerText = text;
+        btn.onclick = () => kontrola(i, q.r);
+        divOpts.appendChild(btn);
+    });
+}
+
+function kontrola(vyber, spravne) {
+    if(zodpovezeno) return;
+    zodpovezeno = true;
+    
+    const tlacitka = document.getElementById('opts').children;
+    if(vyber === spravne) {
+        tlacitka[vyber].classList.add('correct');
+        skore++;
+    } else {
+        tlacitka[vyber].classList.add('wrong');
+        tlacitka[spravne].classList.add('correct');
+    }
+    document.getElementById('next-btn').style.display = 'block';
+}
+
+function dalsi() {
+    index++;
+    if(index < aktualniOtazky.length) {
+        ukazOtazku();
+    } else {
+        ukonceni();
+    }
+}
+
+function ukonceni() {
+    document.getElementById('game').style.display = 'none';
+    document.getElementById('res').style.display = 'block';
+    const p = Math.round((skore / aktualniOtazky.length) * 100);
+    document.getElementById('perc').innerText = p + "%";
+    document.getElementById('total-text').innerText = `Získáno ${skore} bodů z ${aktualniOtazky.length}.`;
+}
+
+// TATO FUNKCE VŠE RESETUJE A VRÁTÍ DO MENU
+function zpetDoMenu() {
+    document.getElementById('game').style.display = 'none';
+    document.getElementById('res').style.display = 'none';
+    document.getElementById('menu').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
